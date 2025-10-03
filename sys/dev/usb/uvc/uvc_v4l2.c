@@ -147,16 +147,43 @@ uvc_v4l2_query_cap(struct uvc_drv_video *v, void *addr)
 static int
 uvc_v4l2_g_selection(struct uvc_drv_video *v, void *addr)
 {
-	struct v4l2_selection *p = addr;
-	uint32_t old_type = p->type;
-	int ret = 0;
+	struct v4l2_selection *sel = addr;
+	uint32_t old_type = sel->type;
+	int ret = EINVAL;
 
-	if (p->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
-		p->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-	else if (p->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
-		p->type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-	ret = uvc_drv_get_selection(v, p);
-	p->type = old_type;
+	if (sel->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
+		sel->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	else if (sel->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+		sel->type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+
+	if (sel->type != v->type)
+		goto OUT;
+
+	switch (sel->target) {
+	case V4L2_SEL_TGT_CROP_DEFAULT:
+	case V4L2_SEL_TGT_CROP_BOUNDS:
+		if (v->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+			goto OUT;
+		break;
+	case V4L2_SEL_TGT_COMPOSE_DEFAULT:
+	case V4L2_SEL_TGT_COMPOSE_BOUNDS:
+		if (v->type != V4L2_BUF_TYPE_VIDEO_OUTPUT)
+			goto OUT;
+		break;
+	default:
+		goto OUT;
+	}
+
+	sel->r.left = sel->r.top = 0;
+
+	mtx_lock(&v->mtx);
+	sel->r.width = v->cur_frm->width;
+	sel->r.height = v->cur_frm->height;
+	mtx_unlock(&v->mtx);
+
+	ret = 0;
+OUT:
+	sel->type = old_type;
 	return ret;
 }
 

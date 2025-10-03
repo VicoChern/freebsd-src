@@ -460,10 +460,11 @@ uvc_drv_check_video_context(struct uvc_drv_video *v, unsigned char *data,
 static uint32_t
 uvc_drv_try_frame_interval(struct uvc_data_frame *frame, uint32_t interval)
 {
-	unsigned int i;
+	uint32_t val;
 
-	if (frame->interval_type) {
-		uint32_t best = -1, dist, val;
+	if (frame->interval_type > 0) {
+		uint32_t i;
+		uint32_t best = UINT32_MAX, dist;
 
 		for (i = 0; i < frame->interval_type; ++i) {
 			val = frame->interval[i].val;
@@ -475,54 +476,25 @@ uvc_drv_try_frame_interval(struct uvc_data_frame *frame, uint32_t interval)
 			best = dist;
 		}
 
-		interval = frame->interval[i-1].val;
+		return frame->interval[i-1].val;
 	} else {
 		const uint32_t min = frame->interval[0].val;
 		const uint32_t max = frame->interval[1].val;
 		const uint32_t step = frame->interval[2].val;
 
-		interval = min + (interval - min + step/2) / step * step;
-		if (interval > max)
-			interval = max;
+		val = min + (step/2 - min) / step * step;
+		if (val > max)
+			val = max;
+
+		return val ;
 	}
 
-	return interval;
 }
 
 int
 uvc_drv_get_pixelaspect(void)
 {
 	DPRINTF("there is no such function in linux yet, either\n");
-	return 0;
-}
-
-int
-uvc_drv_get_selection(struct uvc_drv_video *v, struct v4l2_selection *sel)
-{
-	if (sel->type != v->type)
-		return EINVAL;
-	switch (sel->target) {
-	case V4L2_SEL_TGT_CROP_DEFAULT:
-	case V4L2_SEL_TGT_CROP_BOUNDS:
-		if (v->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
-			return EINVAL;
-		break;
-	case V4L2_SEL_TGT_COMPOSE_DEFAULT:
-	case V4L2_SEL_TGT_COMPOSE_BOUNDS:
-		if (v->type != V4L2_BUF_TYPE_VIDEO_OUTPUT)
-			return EINVAL;
-		break;
-	default:
-		return -EINVAL;
-	}
-
-	sel->r.left = 0;
-	sel->r.top = 0;
-	mtx_lock(&v->mtx);
-	sel->r.width = v->cur_frm->width;
-	sel->r.height = v->cur_frm->height;
-	mtx_unlock(&v->mtx);
-
 	return 0;
 }
 
@@ -1737,17 +1709,17 @@ uvc_drv_get_colorspace(uint8_t pri)
 }
 
 static struct uvc_drv_format_desc *
-uvc_drv_format_by_guid(const uint8_t guid[16])
+uvc_drv_format_by_guid(const uint8_t guid[UVC_GUID_LEN])
 {
-	unsigned int len = nitems(uvc_fmts);
-	unsigned int i;
+	const struct uvc_drv_format_desc *fmt, *end;
 
-	for (i = 0; i < len; ++i) {
-		if (memcmp(guid, uvc_fmts[i].guid, 16) == 0)
-			return &uvc_fmts[i];
+	end = uvc_fmts + nitems(uvc_fmts);
+	for (fmt = uvc_fmts; fmt < end; fmt++) {
+		if (memcmp(guid, fmt->guid, UVC_GUID_LEN) == 0)
+			return (__DECONST(struct uvc_drv_format_desc*, fmt));
 	}
 
-	return NULL;
+	return (NULL);
 }
 
 static int

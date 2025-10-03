@@ -232,6 +232,7 @@ enum uvc_topo_type {
 	{ 'H',  '2',  '6',  '4', 0x00, 0x00, 0x10, 0x00, \
 	0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}
 
+#define UVC_GUID_LEN	16
 
 struct uvc_softc;
 struct uvc_v4l2;
@@ -765,7 +766,6 @@ int uvc_drv_xu_ctrl_query(struct uvc_drv_video *v,
 int uvc_drv_start_video(struct uvc_drv_video *video);
 int uvc_drv_stop_video(struct uvc_drv_video *video, int close);
 int uvc_drv_set_streampar(struct uvc_drv_video *v, struct v4l2_streamparm *a);
-int uvc_drv_get_selection(struct uvc_drv_video *v, struct v4l2_selection *sel);
 int uvc_drv_get_pixelaspect(void);
 //uvc controls
 int uvc_ctrl_init_dev(struct uvc_softc *sc, struct uvc_drv_ctrl *ctrls);
